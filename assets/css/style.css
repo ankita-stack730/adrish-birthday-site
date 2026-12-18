@@ -83,7 +83,7 @@ p{margin:0}
 /* ---------------------------------------------------------- 3. ambience */
 #sky,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #sky{z-index:4;opacity:0;transition:opacity 1.2s ease}
-#fx{z-index:90}
+#fx{z-index:130}
 
 .grain{
   position:fixed;inset:-50%;z-index:5;pointer-events:none;opacity:.16;mix-blend-mode:overlay;
@@ -696,15 +696,23 @@ section::before{
   position:absolute;left:0;right:0;bottom:clamp(70px,14vh,140px);z-index:3;text-align:center;
   padding:0 var(--pad);
 }
+.film__cap::before{
+  content:"";position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);
+  width:min(820px,92vw);height:calc(100% + 60px);z-index:0;
+  background:radial-gradient(ellipse at 50% 55%,rgba(255,255,255,.88),rgba(255,255,255,.55) 45%,rgba(255,255,255,0) 75%);
+  filter:blur(10px);pointer-events:none;
+}
 .film__cap p{
-  font-family:var(--serif);font-style:italic;font-size:clamp(17px,2.6vw,26px);color:#fff;
-  max-width:30ch;margin:0 auto;line-height:1.5;text-shadow:0 4px 30px rgba(0,0,0,.8);
+  position:relative;z-index:1;
+  font-family:var(--serif);font-style:italic;font-size:clamp(17px,2.6vw,26px);
+  color:#14101c;max-width:30ch;margin:0 auto;line-height:1.5;
+  text-shadow:0 1px 3px rgba(255,255,255,.75);
   opacity:0;transform:translateY(16px);transition:opacity 1s .5s,transform 1s .5s var(--ease);
 }
 .film__slide.is-on .film__cap p{opacity:1;transform:none}
 .film__year{
   display:block;font-family:var(--sans);font-size:10px;letter-spacing:.44em;
-  color:var(--gold);margin-bottom:12px;text-transform:uppercase;
+  color:#8a5a2a;margin-bottom:12px;text-transform:uppercase;
 }
 .film__title{
   position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:6px;
@@ -893,4 +901,16 @@ section::before{
   .film__cap{bottom:96px;padding:0 22px}
   .film__cap p{font-size:16.5px;line-height:1.45}
   .film__year{font-size:9px;letter-spacing:.32em}
+}
+
+.film__float{
+  position:absolute;bottom:-40px;z-index:6;pointer-events:none;
+  animation-name:heartUp;animation-timing-function:linear;animation-fill-mode:forwards;
+}
+.film__float--heart{color:#ff7fb2;text-shadow:0 0 16px rgba(255,127,178,.75)}
+.film__float--star{color:#eccb8b;text-shadow:0 0 18px rgba(236,203,139,.95)}
+@keyframes heartUp{
+  from{transform:translate(0,0) scale(.7);opacity:0}
+  15%{opacity:1}
+  to{transform:translate(var(--drift,0),-92vh) scale(1.1);opacity:0}
 }

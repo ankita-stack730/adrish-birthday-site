@@ -138,6 +138,27 @@
       if (Date.now() < end) setTimeout(loop, 160);
     })();
   }
+  function symbolRain(kind, ms) {
+    if (reduced) return;
+    var film = document.getElementById('film');
+    if (!film) return;
+    var chars = kind === 'heart'
+      ? ['\u2665']
+      : ['\u2726', '\u2727', '\u2605', '\u2736'];
+    var end = Date.now() + (ms || 4000);
+    (function loop() {
+      var s = document.createElement('span');
+      s.className = 'film__float film__float--' + (kind === 'heart' ? 'heart' : 'star');
+      s.textContent = chars[(Math.random() * chars.length) | 0];
+      s.style.left = (4 + Math.random() * 92) + '%';
+      s.style.fontSize = (12 + Math.random() * 26) + 'px';
+      s.style.animationDuration = (4 + Math.random() * 3) + 's';
+      s.style.setProperty('--drift', ((Math.random() - 0.5) * 140) + 'px');
+      film.appendChild(s);
+      setTimeout(function () { s.remove(); }, 8000);
+      if (Date.now() < end) setTimeout(loop, 120);
+    })();
+  }
 
   /* ------------------------------------------------------------ the music */
   /* One soundtrack cue per era. Crossfades between an mp3 (if you added one)
@@ -920,6 +941,16 @@
       prev.forEach(function (s) {
         setTimeout(function () { if (s !== slide) s.remove(); }, 1900);
       });
+      if (item.blast) {
+        setTimeout(function () { burst(innerWidth / 2, innerHeight * 0.44, 90, 13); }, 460);
+        setTimeout(function () { rainConfetti(1200); }, 700);
+      }
+      if (item.sparkle) {
+        setTimeout(function () { symbolRain('star', 4500); }, 500);
+      }
+      if (item.hearts) {
+        setTimeout(function () { symbolRain('heart', 4500); }, 500);
+      }
       this.progress((this.idx + 1) / (list.length + 1));
       this.idx++;
       this.timers.push(setTimeout(function () { self.next(); }, 3400));
