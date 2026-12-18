@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo checker — Adrish 23</title>
+<style>
+  :root{--bg:#0c0a1c;--panel:#171430;--line:rgba(255,255,255,.12);--fg:#f2eeff;--muted:rgba(242,238,255,.6);
+        --ok:#5fd39a;--bad:#ff6b8a;--warn:#eccb8b;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 18px 60px}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 22px;font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+  .summary{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
+  .big{font-size:34px;font-weight:700;line-height:1}
+  .big small{font-size:14px;font-weight:400;color:var(--muted);display:block;margin-top:4px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:rgba(255,255,255,.07);padding:2px 6px;border-radius:4px}
+  .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;padding:2px 8px;border-radius:20px}
+  .pill.ok{background:rgba(95,211,154,.15);color:var(--ok)}
+  .pill.bad{background:rgba(255,107,138,.15);color:var(--bad)}
+  .pill.warn{background:rgba(236,203,139,.15);color:var(--warn)}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  button{font:inherit;font-weight:600;font-size:13px;padding:10px 18px;border-radius:100px;border:1px solid var(--line);
+         background:rgba(255,255,255,.06);color:var(--fg);cursor:pointer}
+  button:hover{background:rgba(255,255,255,.12)}
+  button.primary{background:linear-gradient(135deg,#ffd9e8,#ffa8cb);color:#22101a;border:0}
+  ol{padding-left:20px;margin:10px 0 0}
+  li{margin-bottom:8px}
+  .hide{display:none}
+  .folderlist{max-height:220px;overflow:auto;font-size:13px;margin-top:10px}
+  .folderlist div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Photo checker</h1>
+  <p class="sub">This page looks for your photos inside <code>photos/</code> and tells you exactly which ones the website cannot find.</p>
+
+  <div class="card">
+    <div class="summary">
+      <div class="big" id="count">—<small>photos found</small></div>
+      <div class="big" id="missing" style="color:var(--bad)">—<small>missing</small></div>
+      <div style="flex:1;min-width:200px;color:var(--muted);font-size:13.5px" id="verdict">Checking…</div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="again">Check again</button>
+      <button id="copy">Copy report</button>
+      <button id="pick" class="hide">Compare with my photos folder</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:120px">Status</th><th style="width:150px">The website wants</th><th>Result</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="card hide" id="folderCard">
+    <strong>What is actually in your photos folder</strong>
+    <p class="sub" style="margin:6px 0 0">Compared against the names above. Anything flagged in amber needs a rename.</p>
+    <div class="folderlist" id="folderList"></div>
+  </div>
+
+  <div class="card">
+    <strong>If photos are missing, it is almost always one of these</strong>
+    <ol>
+      <li><b>The name has a space instead of a dash.</b> <code>teen 01.jpg</code> is not <code>teen-01.jpg</code>.</li>
+      <li><b>Capital letters.</b> <code>Teen-01.jpg</code> is not <code>teen-01.jpg</code>. On Windows it may still work; on GitHub Pages it will not.</li>
+      <li><b>Wrong folder.</b> The files must sit directly inside <code>photos/</code>, not inside <code>photos/photos/</code> or <code>photos/childhood/</code>.</li>
+      <li><b>Double extension.</b> Windows sometimes hides extensions, so <code>teen-01.jpg</code> is really <code>teen-01.jpg.jpg</code>.</li>
+      <li><b>An old copy of the site.</b> Open the <code>index.html</code> that sits next to this file, in the same folder as <code>photos/</code>.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var WANT = [];
+  [['child',3],['teen',4],['exam',3],['preme',3],['him',5],['us',6]].forEach(function (g) {
+    for (var i = 1; i <= g[1]; i++) WANT.push(g[0] + '-' + (i < 10 ? '0' + i : i));
+  });
+  var EXTS = ['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG'];
+
+  var rowsEl = document.getElementById('rows');
+  var results = [];
+  var done = 0;
+
+  function tryExt(base, i) {
+    if (i >= EXTS.length) return Promise.resolve(null);
+    return new Promise(function (res) {
+      var img = new Image();
+      var src = 'photos/' + base + '.' + EXTS[i];
+      img.onload = function () { res({ ext: EXTS[i], src: src }); };
+      img.onerror = function () { res(null); };
+      img.src = src;
+      setTimeout(function () { res(null); }, 2500);
+    }).then(function (r) { return r || tryExt(base, i + 1); });
+  }
+
+  function render() {
+    rowsEl.innerHTML = '';
+    var found = 0;
+    results.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var status, cls, note;
+      if (r.found) {
+        found++;
+        cls = r.ext.toLowerCase() === 'jpg' ? 'ok' : 'warn';
+        status = r.ext.toLowerCase() === 'jpg' ? 'found' : 'found as .' + r.ext;
+        note = '<code>' + r.src + '</code>';
+        if (cls === 'warn') note += '<br><span class="warn">Works, but rename it to <code>' + r.base + '.jpg</code> to be safe.</span>';
+      } else {
+        cls = 'bad';
+        status = 'missing';
+        note = '<code>photos/' + r.base + '.jpg</code> — not found. Check the spelling, the dash, and that it is directly inside the photos folder.';
+      }
+      tr.innerHTML = '<td><span class="pill ' + cls + '">' + status + '</span></td><td><code>' + r.base + '</code></td><td>' + note + '</td>';
+      rowsEl.appendChild(tr);
+    });
+
+    document.getElementById('count').innerHTML = found + '<small>photos found</small>';
+    document.getElementById('missing').innerHTML = (results.length - found) + '<small>missing</small>';
+    var v = document.getElementById('verdict');
+    if (found === results.length) {
+      v.innerHTML = '<span class="ok">All 24 found. Open index.html — the site will show them.</span>';
+    } else if (found === 0) {
+      v.innerHTML = '<span class="bad">Nothing found at all.</span> That usually means the photos are not in the <code>photos</code> folder next to this file, or the folder is named <code>Photos</code> / <code>photo</code>.';
+    } else {
+      v.innerHTML = '<span class="warn">' + (results.length - found) + ' photos are not being found.</span> The site still works — those cards show a placeholder instead. Fix the names in the table below.';
+    }
+  }
+
+  function check() {
+    results = [];
+    done = 0;
+    document.getElementById('verdict').textContent = 'Checking…';
+    WANT.forEach(function (base, idx) {
+      tryExt(base, 0).then(function (r) {
+        results[idx] = { base: base, found: !!r, ext: r ? r.ext : null, src: r ? r.src : null };
+        done++;
+        if (done === WANT.length) render();
+      });
+    });
+  }
+
+  document.getElementById('again').addEventListener('click', check);
+  document.getElementById('copy').addEventListener('click', function () {
+    var lines = ['Photo check — ' + new Date().toLocaleString(), ''];
+    results.forEach(function (r) {
+      lines.push((r.found ? 'FOUND ' : 'MISSING ') + r.base + (r.found ? ' (.' + r.ext + ')' : ''));
+    });
+    var txt = lines.join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt);
+    this.textContent = 'Copied';
+    var b = this;
+    setTimeout(function () { b.textContent = 'Copy report'; }, 1600);
+  });
+
+  // optional: compare against the real folder, if the browser allows it
+  var pick = document.getElementById('pick');
+  if ('showDirectoryPicker' in window) {
+    pick.classList.remove('hide');
+    pick.addEventListener('click', async function () {
+      try {
+        var dir = await window.showDirectoryPicker();
+        var names = [];
+        for await (var entry of dir.values()) names.push(entry.name);
+        var card = document.getElementById('folderCard');
+        card.classList.remove('hide');
+        var list = document.getElementById('folderList');
+        list.innerHTML = '';
+        var norm = function (s) { return s.toLowerCase().replace(/[^a-z0-9]/g, ''); };
+        names.sort().forEach(function (n) {
+          var base = n.replace(/\.[^.]+$/, '');
+          var match = WANT.filter(function (w) { return norm(w) === norm(base); })[0];
+          var d = document.createElement('div');
+          if (match && match === base) {
+            d.innerHTML = '<span class="ok">✓</span> <code>' + n + '</code>';
+          } else if (match) {
+            d.innerHTML = '<span class="warn">rename</span> <code>' + n + '</code> → <code>' + match + n.slice(base.length) + '</code>';
+          } else {
+            d.innerHTML = '<span style="color:var(--muted)">–</span> <code>' + n + '</code> <span style="color:var(--muted)">(not used by the site)</span>';
+          }
+          list.appendChild(d);
+        });
+      } catch (e) { /* user cancelled */ }
+    });
+  }
+
+  check();
+})();
+</script>
+</body>
+</html>
